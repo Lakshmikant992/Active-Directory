@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:latest
+    container_name: ad-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - ad-network
+
+  backend:
+    build:
+      context: ./server
+      dockerfile: ../docker/Dockerfile
+    container_name: ad-backend
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      NODE_ENV: production
+      LDAP_URL: ldap://your-ad-server.com
+      LDAP_BIND_DN: cn=admin,dc=example,dc=com
+      LDAP_BIND_PASSWORD: your-password
+      LDAP_BASE_DN: dc=example,dc=com
+      JWT_SECRET: your-super-secret-jwt-key-change-this
+      MONGODB_URI: mongodb://admin:password@mongodb:27017/ad-management?authSource=admin
+      CORS_ORIGIN: http://localhost:3000
+    depends_on:
+      - mongodb
+    networks:
+      - ad-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./client
+      dockerfile: ../docker/Dockerfile.client
+    container_name: ad-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      REACT_APP_API_URL: http://localhost:5000/api
+    depends_on:
+      - backend
+    networks:
+      - ad-network
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+
+networks:
+  ad-network:
+    driver: bridge
